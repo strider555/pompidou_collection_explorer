@@ -23,7 +23,7 @@ Adapted (copy-and-adapt) from the M+ Collection Explorer.
   `slug-manifest.json` maps each record id to its shard (sorted id array +
   parallel shard array, 2.6 MB), so opening a record panel fetches only the
   one shard that contains its slug, and the panel links to
-  `collection.centrepompidou.fr/Navigart/<slug>`.
+  `collection.centrepompidou.fr/artworks/<slug>`.
   (No Pulse page and no full-record shards — dropped 2026-12-12. Record
   panels show the compact index fields: artist, country, date, medium,
   department, category, inventory, 400px image. Dimensions, acquisition,

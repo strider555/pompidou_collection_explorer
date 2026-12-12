@@ -382,6 +382,48 @@
       return o.date || '';
     }
 
+    // Merge country tags by their English display name (same rule as the
+    // main explorer: raw French adjectives such as "française" and
+    // "française (américaine à la naissance)" become one "France" tag), so
+    // multi-tag links like ?tag=France resolve. No-op without the mapping.
+    function normalizeCountryTags(data) {
+      if (!data || !countryMap) return;
+      const byName = new Map();
+      const rawToCanonical = new Map();
+      for (const tag of data.tags) {
+        if (tag.type !== 'country') continue;
+        const name = displayCountry(tag.id);
+        rawToCanonical.set(tag.id, name);
+        if (!byName.has(name)) byName.set(name, { id: name, type: 'country', count: 0 });
+        byName.get(name).count += tag.count || 0;
+      }
+      if (byName.size === 0) return;
+      const mergedObjects = {};
+      for (const [rawId, name] of rawToCanonical) {
+        const objs = data.objectsByTag[rawId] || [];
+        const acc = mergedObjects[name] || (mergedObjects[name] = []);
+        const seen = new Set(acc.map(o => String(o.id)));
+        for (const o of objs) {
+          if (acc.length >= 50) break;
+          if (!seen.has(String(o.id))) { seen.add(String(o.id)); acc.push(o); }
+        }
+      }
+      for (const [rawId] of rawToCanonical) delete data.objectsByTag[rawId];
+      Object.assign(data.objectsByTag, mergedObjects);
+      const linkMap = new Map();
+      for (const link of data.links || []) {
+        const s = rawToCanonical.get(link.source) || link.source;
+        const t = rawToCanonical.get(link.target) || link.target;
+        if (s === t) continue;
+        const key = `${s}|${t}`;
+        if (linkMap.has(key)) linkMap.get(key).weight += link.weight || 1;
+        else linkMap.set(key, { source: s, target: t, weight: link.weight || 1 });
+      }
+      data.links = [...linkMap.values()];
+      data.tags = data.tags.filter(t => t.type !== 'country');
+      data.tags.push(...byName.values());
+    }
+
     async function loadData() {
       const indexResp = await fetch('./data/pompidou-index.json?v=1');
       if (!indexResp.ok) throw new Error('Failed to load collection data');
@@ -397,6 +439,7 @@
             : null;
         }
       } catch (e) { countryMap = null; }
+      normalizeCountryTags(index);
       return index;
     }
 
@@ -441,7 +484,7 @@
           slugShardCache.set(shard, await r.json());
         }
         const slug = slugShardCache.get(shard)[String(id)];
-        return slug ? `https://collection.centrepompidou.fr/Navigart/${slug}` : null;
+        return slug ? `https://collection.centrepompidou.fr/artworks/${slug}` : null;
       } catch (e) {
         console.warn('Record page unavailable for', id, e);
         return null;
@@ -621,21 +664,39 @@
       renderCards(objects);
     }
 
+    // No category chosen: list every category as a link (the top-nav
+    // "Categories" entry lands here instead of an error page).
+    function renderCategoryPicker(data) {
+      currentTag = null;
+      currentMultiTags = null;
+      currentObjects = [];
+      document.getElementById('tagTitle').textContent = 'Categories';
+      const stats = document.querySelector('.tag-stats');
+      if (stats) stats.style.display = 'none';
+      document.getElementById('sampleNote').style.display = 'none';
+      const sortControls = document.querySelector('.sort-controls');
+      if (sortControls) sortControls.style.display = 'none';
+      const grid = document.getElementById('objectGrid');
+      grid.innerHTML = '';
+      data.tags.filter(t => t.type === 'category').sort((a, b) => b.count - a.count).forEach(tag => {
+        const a = document.createElement('a');
+        a.href = `./viewByCategory.html?category=${encodeURIComponent(tag.id)}`;
+        a.style.cssText = 'display:block;padding:14px 16px;border:1px solid var(--border);border-radius:8px;color:var(--text);text-decoration:none;font-size:15px;';
+        a.innerHTML = `${escapeHtml(tag.id)} <span style="float:right;color:var(--text-muted);font-size:13px;">${tag.count.toLocaleString()} objects</span>`;
+        grid.appendChild(a);
+      });
+    }
+
     async function init() {
       const category = getQueryParam('category');
       const multiTags = getQueryParams('tag');
 
-      if (!category && multiTags.length === 0) {
-        document.getElementById('loading').style.display = 'none';
-        document.getElementById('error').style.display = 'block';
-        document.getElementById('error').textContent = 'Missing category parameter';
-        return;
-      }
-
       try {
         const data = await loadData();
 
-        if (multiTags.length > 0) {
+        if (!category && multiTags.length === 0) {
+          renderCategoryPicker(data);
+        } else if (multiTags.length > 0) {
           renderMultiTag(multiTags, data);
         } else {
           renderObjects(category, data);

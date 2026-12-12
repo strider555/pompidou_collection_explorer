@@ -86,6 +86,53 @@ function displayCountry(v) {
   return v;
 }
 
+// Merge country tags by their English display name (e.g. "française",
+// "française (américaine à la naissance)" and "française depuis 1952 ..."
+// all become one "France" tag). Raw French adjectives otherwise appear as
+// separate map nodes and duplicate filter rows. Runs once, after the
+// country mapping has loaded; a no-op when the mapping is unavailable.
+function normalizeCountryTags() {
+  if (!collectionData || !countryMap) return;
+  const byName = new Map(); // english name -> merged tag
+  const rawToCanonical = new Map(); // raw id -> english name
+  for (const tag of collectionData.tags) {
+    if (tag.type !== 'country') continue;
+    const name = displayCountry(tag.id);
+    rawToCanonical.set(tag.id, name);
+    if (!byName.has(name)) byName.set(name, { id: name, type: 'country', count: 0 });
+    byName.get(name).count += tag.count || 0;
+  }
+  if (byName.size === 0) return;
+  // Merge per-tag object samples (dedup by id, cap 50) under the new key.
+  const mergedObjects = {};
+  for (const [rawId, name] of rawToCanonical) {
+    const objs = collectionData.objectsByTag[rawId] || [];
+    const acc = mergedObjects[name] || (mergedObjects[name] = []);
+    const seen = new Set(acc.map(o => String(o.id)));
+    for (const o of objs) {
+      if (acc.length >= 50) break;
+      if (!seen.has(String(o.id))) { seen.add(String(o.id)); acc.push(o); }
+    }
+  }
+  for (const [rawId] of rawToCanonical) delete collectionData.objectsByTag[rawId];
+  Object.assign(collectionData.objectsByTag, mergedObjects);
+  // Rewrite links to canonical ids, drop self-links, dedup (summing weights).
+  const linkMap = new Map();
+  for (const link of collectionData.links || []) {
+    const s = rawToCanonical.get(link.source) || link.source;
+    const t = rawToCanonical.get(link.target) || link.target;
+    if (s === t) continue;
+    const key = `${s}|${t}`;
+    if (linkMap.has(key)) linkMap.get(key).weight += link.weight || 1;
+    else linkMap.set(key, { source: s, target: t, weight: link.weight || 1 });
+  }
+  collectionData.links = [...linkMap.values()];
+  // Replace the raw country tags with the merged ones.
+  collectionData.tags = collectionData.tags.filter(t => t.type !== 'country');
+  collectionData.tags.push(...byName.values());
+  console.log('Country tags merged:', byName.size, 'distinct countries');
+}
+
 // Dates: prefer the parseable year; otherwise show the free-text date as-is.
 // year is null on ~45% of records — never render "null".
 function displayDateOf(o) {
@@ -161,7 +208,7 @@ async function getNavigartUrl(id) {
     if (shard < 0) return null;
     const slugs = await loadSlugShard(shard);
     const slug = slugs[String(id)];
-    return slug ? `https://collection.centrepompidou.fr/Navigart/${slug}` : null;
+    return slug ? `https://collection.centrepompidou.fr/artworks/${slug}` : null;
   } catch (e) {
     console.warn('Navigart link unavailable for', id, e);
     return null;
@@ -1271,8 +1318,10 @@ async function init() {
   try {
     await loadData();
 
-    // Optional country mapping — never blocks startup
-    loadCountryMapping();
+    // Country mapping first: the country-tag merge below needs it, and the
+    // graph/legend must render English names on first paint, not French.
+    await loadCountryMapping();
+    normalizeCountryTags();
 
     const stats = collectionData.stats || {};
     const sub = document.getElementById('subtitle');
