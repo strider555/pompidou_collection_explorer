@@ -26,8 +26,8 @@ Adapted (copy-and-adapt) from the M+ Collection Explorer.
   `collection.centrepompidou.fr/artworks/<slug>`.
   (No Pulse page and no full-record shards — dropped 2026-12-12. Record
   panels show the compact index fields: artist, country, date, medium,
-  department, category, inventory, 400px image. Dimensions, acquisition,
-  rights and the 1000px image live only in the local harvest snapshot,
+  department, category, inventory. Dimensions, acquisition,
+  rights and the images live only in the local harvest snapshot,
   not in the deployed site.)
 - `search/search_00..05.json` — 138,058 search entries (artworks + artists).
   Loaded lazily on first search use, never on page load.
@@ -51,8 +51,11 @@ is French as harvested; the UI chrome is English. No translation is applied.
   the slug lookup above.
 - Dates are the free-text `date_creation` values as harvested; only ~55%
   parse to a year.
-- ~24% of records have no image; those cards show a neutral "No image" state.
-- Images come from `images.navigart.fr` (400px grid).
+- No images are displayed anywhere on the site (same policy as the M+
+  Collection Explorer): the Pompidou collection images carry no reuse
+  licence, so cards and panels show text only and link out to the official
+  record page on collection.centrepompidou.fr, where the image can be
+  viewed. Image URLs remain in the local harvest snapshot only.
 - The M+-only pages of the model (MoMA, Compare, River, Spiral, Articles)
   were not copied — they have no Pompidou equivalent.
 

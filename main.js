@@ -232,27 +232,15 @@ function openContributor(name) {
 
 // ---- Object card builder (shared by tag / artist / multi-select panels) ----
 // Compact rows carry title, artistName, date, medium, country, inventory,
-// hasImage, imageUrl. Clicking a card opens the full artwork panel.
+// hasImage, imageUrl. No images are displayed anywhere on this site (same
+// policy as the M+ Collection Explorer): cards open the full panel, which
+// links out to the official Centre Pompidou record page.
 function buildObjectCard(obj, opts) {
   opts = opts || {};
   const card = document.createElement('div');
   card.className = 'object-card';
   if (opts.clickToArtwork !== false) {
     card.addEventListener('click', () => showArtworkPanel(obj.id));
-  }
-
-  if (obj.hasImage && obj.imageUrl) {
-    const img = document.createElement('img');
-    img.className = 'object-thumb';
-    img.src = obj.imageUrl;
-    img.alt = obj.title || '';
-    img.loading = 'lazy';
-    card.appendChild(img);
-  } else {
-    const ph = document.createElement('div');
-    ph.className = 'object-thumb object-thumb--empty';
-    ph.textContent = 'No image';
-    card.appendChild(ph);
   }
 
   const title = document.createElement('div');
@@ -562,19 +550,6 @@ async function showArtworkPanel(artworkId) {
   const detailsCard = document.createElement('div');
   detailsCard.className = 'artwork-details';
   detailsCard.id = 'artworkDetailsCard';
-
-  // Image first (400px grid image from the compact row, or no-image state)
-  if (artwork.hasImage && artwork.imageUrl) {
-    const imgWrap = document.createElement('div');
-    imgWrap.className = 'artwork-image-wrap';
-    imgWrap.innerHTML = `<img class="artwork-image" src="${escapeHtml(artwork.imageUrl)}" alt="${escapeHtml(artwork.title || '')}">`;
-    detailsCard.appendChild(imgWrap);
-  } else {
-    const ph = document.createElement('div');
-    ph.className = 'artwork-image-wrap artwork-image--empty';
-    ph.textContent = 'No image available';
-    detailsCard.appendChild(ph);
-  }
 
   const detailsList = document.createElement('div');
   detailsList.id = 'artworkDetailsList';

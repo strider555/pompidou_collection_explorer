@@ -516,20 +516,8 @@
       const card = document.createElement('div');
       card.className = 'object-card';
 
-      if (obj.hasImage && obj.imageUrl) {
-        const img = document.createElement('img');
-        img.className = 'object-thumb';
-        img.src = obj.imageUrl;
-        img.alt = obj.title || '';
-        img.loading = 'lazy';
-        card.appendChild(img);
-      } else {
-        const ph = document.createElement('div');
-        ph.className = 'object-thumb object-thumb--empty';
-        ph.textContent = 'No image';
-        card.appendChild(ph);
-      }
-
+      // No images are displayed (same policy as the M+ Collection Explorer):
+      // the card links out to the official Centre Pompidou record page.
       const title = document.createElement('div');
       title.className = 'object-title';
       title.textContent = obj.title || 'Untitled';
