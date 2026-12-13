@@ -1,8 +1,9 @@
 // Centre Pompidou Collection Explorer
 // Adapted from the M+ Collection Explorer (copy-and-adapt).
 // Data: Navigart vault 15 (Musée national d'art moderne), 129,276 artworks.
-// - Compact index: ./data/pompidou-index.json?v=1 (tags, links, objectsByTag capped
+// - Compact index: ./data/pompidou-index.json?v=2 (tags, links, objectsByTag capped
 //   at 50 per tag, artists, stats). No searchIndex key — search lives in shards.
+//   v2 (2026-12-13): country tags merged to English names at build time.
 // - Navigart slugs: ./data/slugs/slug_00..24.json, loaded LAZILY one shard at a time
 //   via ./data/slug-manifest.json (sorted id array + parallel shard array).
 //   Record panels link out to the Navigart record page from the slug.
@@ -47,7 +48,7 @@ function getCurrentData() {
 // Load the compact index
 async function loadData() {
   try {
-    const response = await fetch('./data/pompidou-index.json?v=1');
+    const response = await fetch('./data/pompidou-index.json?v=2');
     if (!response.ok) throw new Error('Failed to load data');
     collectionData = await response.json();
     console.log('Pompidou data loaded:', collectionData.stats);

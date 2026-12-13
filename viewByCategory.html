@@ -425,7 +425,7 @@
     }
 
     async function loadData() {
-      const indexResp = await fetch('./data/pompidou-index.json?v=1');
+      const indexResp = await fetch('./data/pompidou-index.json?v=2');
       if (!indexResp.ok) throw new Error('Failed to load collection data');
       const index = await indexResp.json();
       // Optional country mapping — a missing file is fine.
